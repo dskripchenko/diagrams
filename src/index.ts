@@ -44,7 +44,8 @@ export { parsePlantUml, plantUmlKind } from './plantuml'
 export { parseDot } from './syntax/dot'
 export { parseD2 } from './syntax/d2'
 export { parseDbml } from './syntax/dbml'
-export { parseStructurizr } from './syntax/structurizr'
+export { parseStructurizr, structurizrViews } from './syntax/structurizr'
+export type { ViewInfo as StructurizrView } from './syntax/structurizr'
 export type { PlantUmlKind, ParsedPlantUml } from './plantuml'
 export type { TextMeasurer, FontSpec, TextSize } from './core/text'
 export { approximateMeasurer, defaultMeasurer } from './core/text'
@@ -170,7 +171,7 @@ export function detectSyntax(source: string): Syntax {
 }
 
 /** The other syntaxes: what each is parsed into and drawn as. */
-const SYNTAXES: Record<Exclude<Syntax, 'mermaid' | 'plantuml'>, { type: DiagramType; parse: (source: string) => unknown }> = {
+const SYNTAXES: Record<Exclude<Syntax, 'mermaid' | 'plantuml'>, { type: DiagramType; parse: (source: string, options: { view?: string }) => unknown }> = {
   dot: { type: 'flowchart', parse: parseDot },
   d2: { type: 'flowchart', parse: parseD2 },
   dbml: { type: 'er', parse: parseDbml },
@@ -220,10 +221,10 @@ function moduleFor(source: string): DiagramModule {
 }
 
 /** Parses without laying out: the diagram's structure, for tools and tests. */
-export function parse(source: string, options: { syntax?: Syntax } = {}): unknown {
+export function parse(source: string, options: { syntax?: Syntax; view?: string } = {}): unknown {
   const syntax = options.syntax ?? detectSyntax(source)
   if (syntax === 'plantuml') return parsePlantUml(source).model
-  if (syntax !== 'mermaid') return SYNTAXES[syntax].parse(source)
+  if (syntax !== 'mermaid') return SYNTAXES[syntax].parse(source, options)
   return moduleFor(source).parse(source)
 }
 
@@ -238,7 +239,7 @@ export function render(source: string, options: RenderOptions = {}): RenderResul
   const syntax = options.syntax ?? detectSyntax(source)
   if (syntax !== 'mermaid' && syntax !== 'plantuml') {
     const { type, parse: read } = SYNTAXES[syntax]
-    return MODULES[type].render(read(source) as never, measure, id, options.title, options.today)
+    return MODULES[type].render(read(source, options) as never, measure, id, options.title, options.today)
   }
   if (syntax === 'plantuml') {
     const { kind, model } = parsePlantUml(source)

@@ -22,7 +22,18 @@ workspace {
 }
 ```
 
-以 `workspace` 开头的源码是 Structurizr DSL：一个架构模型及其视图。第一个视图绘制为 [C4 图](c4.md)；没有视图时绘制人员和软件系统的全景。
+以 `workspace` 开头的源码是 Structurizr DSL：一个架构模型及其视图。每个视图都绘制为 [C4 图](c4.md)；没有视图时绘制人员和软件系统的全景。与 Structurizr 一样，每条语句独占一行，`{` 结束一行，`}` 单独占一行。
+
+**选择视图。** 默认绘制第一个视图；也可按键或标题指定其他视图。`structurizrViews` 列出所有视图，可用于切换器。
+
+```ts
+import { render, structurizrViews } from '@dskripchenko/diagrams'
+
+structurizrViews(source) // [{ key: 'Containers', kind: 'container', title: '…' }, …]
+const { svg } = render(source, { view: 'Containers' })
+```
+
+## 模型
 
 | 语法 | |
 |---|---|
@@ -30,12 +41,45 @@ workspace {
 | `id = softwareSystem "名称" "描述" "标签" { … }` | 软件系统及其容器 |
 | `id = container "名称" "描述" "技术" "标签" { … }` | 容器及其组件 |
 | `id = component "名称" "描述" "技术" "标签"` | 组件 |
-| 元素内的 `tags "…"`、`description "…"`、`technology "…"` | 更多信息 |
-| `a -> b "描述" "技术"`、元素内的 `-> b` | 关系 |
+| 元素内的 `tags "…"`、`description "…"`、`technology "…"`、`location External` | 更多信息 |
+| `a -> b "描述" "技术" "标签"`、元素内的 `-> b` 或 `this -> b` | 关系 |
 | `group "名称" { … }` | 读取；其中元素归属外层作用域 |
-| `views` 中的 `systemLandscape`、`systemContext x`、`container x`、`component x` | 绘制的视图（第一个）；`autolayout lr` 从左到右布局 |
-| `styles` 中的 `element "标签" { shape Cylinder }` | 标签对应的形状：`Cylinder`、`Pipe`、`Person` |
+| `!identifiers hierarchical` | 标识符写作 `系统.容器.组件` |
+| `!constant NAME "值"`、`${NAME}` | 常量 |
+| `archetypes { api = container { technology "REST" } }` | 自定义元素类型：`x = api "X"` |
+| `deploymentEnvironment "Live" { … }` | 环境，内含 `deploymentNode "名称" "描述" "技术" "标签" 4 { … }`（数字为实例数）、`infrastructureNode`、`containerInstance id "组"`、`softwareSystemInstance id` |
 
-**视图显示什么。** 上下文视图：人员和软件系统。容器视图：系统边界内的容器，以及周围的人员和系统。组件视图：容器边界内的组件，以及周围的容器、人员和系统。视图中未显示的元素之间的关系，绘制在它们最近的可见父元素之间（容器对另一系统的调用变为系统之间的关系），且只绘制一次。
+## 视图
 
-**标签。** `External`（或 `location External`）绘制外部元素；`Database` 为圆柱，`Queue` 为管道。部署视图和动态视图、`!docs`、`!adrs`、`!include` 和脚本不会读取。
+| 语法 | |
+|---|---|
+| `systemLandscape`、`systemContext x`、`container x`、`component x` | 静态视图；其后可跟 `key`、`title` 和 `description` |
+| `custom "标题"` | 任意元素，不带边界 |
+| `dynamic x { a -> b "步骤" }` | 带编号的步骤；其中的 `{ … }` 将并行步骤分组；没有文字的步骤沿用关系的文字 |
+| `deployment x "Live" { include * }` | 环境中的节点及其实例 |
+| `filtered "key" include "标签"`（或 `exclude`） | 按标签过滤的静态视图 |
+| `include` 和 `exclude` | `*`、标识符、`->x->`、`->x`、`x->`、`a -> b`、`element.tag==标签`、`element.type==Container`、`element.parent==x`、`element.technology==…`、`element.group==…`、`element.properties[名称]==…`、`relationship.tag==标签` |
+| `autolayout lr` | 沿关系布局视图（`tb`、`bt`、`lr`、`rl`） |
+
+**视图显示什么。** 上下文视图：人员和软件系统。容器视图：系统边界内的容器，以及周围的人员和系统。组件视图：容器边界内的组件，以及周围的容器、人员和系统。`include *` 取的内容与真实的 Structurizr 一致。视图中未显示的元素之间的关系，绘制在它们最近的可见父元素之间（容器对另一系统的调用变为系统之间的关系），且只绘制一次。部署视图在同一部署组内，在元素的实例之间绘制模型中的关系。
+
+## 样式
+
+```structurizr
+styles {
+  element "Database" {
+    shape Cylinder
+    background #1f6fbf
+    color #ffffff
+  }
+  relationship "Relationship" {
+    color #cc0000
+  }
+}
+```
+
+元素的 `background`、`color` 和 `stroke`，关系的 `color`。`shape` 将 `Cylinder` 绘制为圆柱，`Pipe` 为管道，`Person` 和 `Robot` 为人形；其他形状为矩形。`External`（或 `location External`）绘制外部元素，`Database` 为圆柱，`Queue` 为管道。
+
+## 不会读取的内容
+
+`!docs`、`!adrs`、`theme`、`branding`、`url`、`perspectives` 和图片视图不改变图形，会被跳过。需要文件、代码或其他工作区的内容会报错，以免图形悄悄偏离所写内容：`!include`、`!script`、`!plugin`、`!ref`、`!extend`、`!elements`、`!relationships` 和 `extends`。关系始终为虚线，`styles` 中的线条粗细和虚线样式不会采用。

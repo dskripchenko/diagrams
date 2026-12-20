@@ -45,6 +45,7 @@ render(source, {
   idPrefix,     // prefix for ids inside the SVG
   title,        // accessible title
   today,        // gantt: draw a "today" line at this date
+  view,         // Structurizr: the key or title of the view to draw
 })
 ```
 

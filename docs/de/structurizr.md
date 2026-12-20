@@ -23,9 +23,23 @@ workspace {
 ```
 
 Eine Quelle, die mit `workspace` beginnt, ist Structurizr DSL: ein Modell
-der Architektur und Sichten darauf. Die erste Sicht wird als
+der Architektur und Sichten darauf. Jede Sicht wird als
 [C4-Diagramm](c4.md) gezeichnet; ohne Sichten die Landschaft aus Personen
-und Softwaresystemen.
+und Softwaresystemen. Wie in Structurizr steht jede Anweisung in einer
+eigenen Zeile, `{` beendet eine Zeile und `}` steht allein.
+
+**Eine Sicht wählen.** Gezeichnet wird die erste; eine andere über ihren
+Schlüssel oder Titel. `structurizrViews` listet sie auf, etwa für eine
+Umschaltung.
+
+```ts
+import { render, structurizrViews } from '@dskripchenko/diagrams'
+
+structurizrViews(source) // [{ key: 'Containers', kind: 'container', title: '…' }, …]
+const { svg } = render(source, { view: 'Containers' })
+```
+
+## Das Modell
 
 | Syntax | |
 |---|---|
@@ -33,21 +47,62 @@ und Softwaresystemen.
 | `id = softwareSystem "Name" "Beschreibung" "Tags" { … }` | ein Softwaresystem mit seinen Containern |
 | `id = container "Name" "Beschreibung" "Technologie" "Tags" { … }` | ein Container mit seinen Komponenten |
 | `id = component "Name" "Beschreibung" "Technologie" "Tags"` | eine Komponente |
-| `tags "…"`, `description "…"`, `technology "…"` in einem Element | mehr dazu |
-| `a -> b "Beschreibung" "Technologie"`, `-> b` in einem Element | Beziehungen |
+| `tags "…"`, `description "…"`, `technology "…"`, `location External` in einem Element | mehr dazu |
+| `a -> b "Beschreibung" "Technologie" "Tags"`, `-> b` oder `this -> b` in einem Element | Beziehungen |
 | `group "Name" { … }` | gelesen; seine Elemente gehören zum umgebenden Bereich |
-| `systemLandscape`, `systemContext x`, `container x`, `component x` in `views` | die gezeichnete Sicht (die erste); `autolayout lr` ordnet von links nach rechts |
-| `element "Tag" { shape Cylinder }` in `styles` | die Form eines Tags: `Cylinder`, `Pipe`, `Person` |
+| `!identifiers hierarchical` | Bezeichner werden als `system.container.komponente` geschrieben |
+| `!constant NAME "Wert"`, `${NAME}` | Konstanten |
+| `archetypes { api = container { technology "REST" } }` | eigene Elementarten: `x = api "X"` |
+| `deploymentEnvironment "Live" { … }` | eine Umgebung mit `deploymentNode "Name" "Beschreibung" "Technologie" "Tags" 4 { … }` (die Zahl ist die Anzahl der Instanzen), `infrastructureNode`, `containerInstance id "Gruppe"`, `softwareSystemInstance id` |
+
+## Die Sichten
+
+| Syntax | |
+|---|---|
+| `systemLandscape`, `systemContext x`, `container x`, `component x` | statische Sichten; danach können `key`, `title` und `description` folgen |
+| `custom "Titel"` | beliebige Elemente, ohne Grenzen |
+| `dynamic x { a -> b "Schritt" }` | nummerierte Schritte; `{ … }` darin fasst parallele Schritte zusammen; ein Schritt ohne Worte übernimmt die der Beziehung |
+| `deployment x "Live" { include * }` | die Knoten einer Umgebung mit ihren Instanzen |
+| `filtered "key" include "Tag"` (oder `exclude`) | eine nach Tags gefilterte statische Sicht |
+| `include` und `exclude` | `*`, Bezeichner, `->x->`, `->x`, `x->`, `a -> b`, `element.tag==Tag`, `element.type==Container`, `element.parent==x`, `element.technology==…`, `element.group==…`, `element.properties[name]==…`, `relationship.tag==Tag` |
+| `autolayout lr` | ordnet die Sicht entlang ihrer Beziehungen (`tb`, `bt`, `lr`, `rl`) |
 
 **Was eine Sicht zeigt.** Kontext: Personen und Softwaresysteme. Container:
 die Container des Systems in seiner Grenze, mit Personen und Systemen
 darum. Komponenten: die Komponenten des Containers in seiner Grenze, mit
-Containern, Personen und Systemen darum. Beziehungen zwischen Elementen,
-die die Sicht nicht zeigt, verbinden deren nächste gezeigte Eltern (der
-Aufruf eines Containers an ein anderes System wird zu dem des Systems),
-einmal.
+Containern, Personen und Systemen darum. `include *` nimmt, was auch das
+echte Structurizr nimmt. Beziehungen zwischen Elementen, die die Sicht nicht
+zeigt, verbinden deren nächste gezeigte Eltern (der Aufruf eines Containers
+an ein anderes System wird zu dem des Systems), einmal. Eine
+Deployment-Sicht zeichnet die Beziehungen des Modells zwischen den
+Instanzen der Elemente innerhalb einer Deployment-Gruppe.
 
-**Tags.** `External` (oder `location External`) zeichnet ein externes
-Element; `Database` einen Zylinder, `Queue` ein Rohr. Deployment- und
-dynamische Sichten, `!docs`, `!adrs`, `!include` und Skripte werden nicht
-gelesen.
+## Stile
+
+```structurizr
+styles {
+  element "Database" {
+    shape Cylinder
+    background #1f6fbf
+    color #ffffff
+  }
+  relationship "Relationship" {
+    color #cc0000
+  }
+}
+```
+
+`background`, `color` und `stroke` eines Elements, `color` einer
+Beziehung. `shape` zeichnet `Cylinder` als Zylinder, `Pipe` als Rohr,
+`Person` und `Robot` als Person; die anderen Formen sind Rechtecke.
+`External` (oder `location External`) zeichnet ein externes Element,
+`Database` einen Zylinder, `Queue` ein Rohr.
+
+## Was nicht gelesen wird
+
+`!docs`, `!adrs`, `theme`, `branding`, `url`, `perspectives` und
+Bildsichten ändern kein Bild und werden übersprungen. Was Dateien, Code oder
+andere Workspaces braucht, ist ein Fehler, damit ein Bild nie heimlich anders
+ist als geschrieben: `!include`, `!script`, `!plugin`, `!ref`,
+`!extend`, `!elements`, `!relationships` und `extends`. Beziehungen sind
+immer gestrichelt; Dicke und Strichart aus `styles` werden nicht übernommen.
