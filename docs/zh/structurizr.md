@@ -44,7 +44,7 @@ const { svg } = render(source, { view: 'Containers' })
 | 元素内的 `tags "…"`、`description "…"`、`technology "…"`、`location External` | 更多信息 |
 | `a -> b "描述" "技术" "标签"`、元素内的 `-> b` 或 `this -> b` | 关系 |
 | `id = element "名称" "元数据" "描述" "标签"` | 自定义元素，用于 custom 视图和动态视图 |
-| `group "名称" { … }` | 读取；其中元素归属外层作用域 |
+| `group "名称" { … }` | 在其元素外画一个带名称的框，位于所属系统的框内；分组可嵌套，`element.group` 为完整路径（`外层/内层`） |
 | `!identifiers hierarchical` | 标识符写作 `系统.容器.组件` |
 | `!constant NAME "值"`、`${NAME}` | 常量 |
 | `archetypes { api = container { technology "REST" } }` | 自定义元素类型：`x = api "X"` |
@@ -57,7 +57,7 @@ const { svg } = render(source, { view: 'Containers' })
 | `systemLandscape`、`systemContext x`、`container x`、`component x` | 静态视图；其后可跟 `key`、`title` 和 `description` |
 | `custom "标题"` | 自定义元素（`element`），不带边界 |
 | `dynamic x { a -> b "步骤" }` | 带编号的步骤；其中的 `{ … }` 将并行步骤分组；没有文字的步骤沿用关系的文字 |
-| `deployment x "Live" { include * }` | 环境中的节点及其实例 |
+| `deployment x "Live" { include * }` | 环境中的节点及其实例；环境写名称或其标识符（`live = deploymentEnvironment "Live"`） |
 | `filtered "key" include "标签"`（或 `exclude`） | 按标签过滤的静态视图 |
 | `include` 和 `exclude` | `*`、标识符、`->x->`、`->x`、`x->`、`"a -> b"`、`element.tag==标签`、`element.type==Container`、`element.parent==x`、`element.technology==…`、`element.group==…`、`element.properties[名称]==…`、`relationship.tag==标签` |
 | `autolayout lr` | 沿关系布局视图（`tb`、`bt`、`lr`、`rl`） |

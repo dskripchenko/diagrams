@@ -190,10 +190,48 @@ describe('Structurizr: deployment views', () => {
     const src = 'workspace {\n  model {\n    s = softwareSystem "S" {\n      a = container "A"\n      b = container "B"\n      a -> b "Calls"\n    }\n    deploymentEnvironment "Live" {\n      deploymentNode "N1" {\n        containerInstance a "G1"\n        containerInstance b "G1"\n      }\n      deploymentNode "N2" {\n        containerInstance b "G2"\n      }\n    }\n  }\n  views {\n    deployment s "Live" {\n      include *\n    }\n  }\n}'
     expect(view(src).relations).toHaveLength(1)
   })
+  it('takes the environment by its identifier as well as by its name', () => {
+    const src = 'workspace {\n  model {\n    s = softwareSystem "S" {\n      a = container "A"\n    }\n    live = deploymentEnvironment "Live" {\n      deploymentNode "N" {\n        containerInstance a\n      }\n    }\n  }\n  views {\n    deployment s live "D" {\n      include *\n    }\n  }\n}'
+    expect([...view(src).elements.values()].map((e) => e.label)).toEqual(['A'])
+    expect(() => view(src.replace('s live "D"', 's "live" "D"'))).toThrow(/no deployment environment "live"/)
+  })
   it('names the environments that exist when the one asked for does not', () => {
     const e = (() => { try { view(bank.replace('deployment ibs "Live"', 'deployment ibs "Test"'), 'LiveDeployment') } catch (x) { return x as DiagramError } throw new Error('parsed') })()
     expect(e.message).toMatch(/no deployment environment "Test"/)
     expect(e.hint).toMatch(/Live/)
+  })
+})
+
+describe('Structurizr: groups', () => {
+  const src = 'workspace {\n  model {\n    s = softwareSystem "S" {\n      group "Front" {\n        web = container "Web"\n        app = container "App"\n      }\n      group "Core" {\n        group "Data" {\n          db = container "Db"\n        }\n        api = container "Api"\n      }\n      other = container "Other"\n    }\n  }\n  views {\n    container s {\n      include *\n    }\n  }\n}'
+  it('draws a frame around the elements of a group, inside the frame of their system', () => {
+    const d = view(src)
+    const frame = (label: string) => [...d.boundaries.values()].find((b) => b.label === label)!
+    expect(frame('Front')).toMatchObject({ kind: 'boundary', parent: 's' })
+    expect(d.elements.get('web')!.parent).toBe(frame('Front').id)
+    expect(d.elements.get('app')!.parent).toBe(frame('Front').id)
+    expect(d.elements.get('api')!.parent).toBe(frame('Core').id)
+    expect(d.elements.get('other')!.parent).toBe('s')
+  })
+  it('nests a group inside its outer group', () => {
+    const d = view(src)
+    const data = [...d.boundaries.values()].find((b) => b.label === 'Data')!
+    const core = [...d.boundaries.values()].find((b) => b.label === 'Core')!
+    expect(data.parent).toBe(core.id)
+    expect(d.elements.get('db')!.parent).toBe(data.id)
+    expect(d.children.get(core.id)).toEqual([data.id, 'api'])
+  })
+  it('keeps the full name of a nested group for element.group', () => {
+    const filtered = src.replace('include *', 'include element.group==Core/Data')
+    expect([...view(filtered).elements.keys()]).toEqual(['db'])
+  })
+  it('frames the people and systems of a group in a view of a system', () => {
+    const flat = 'workspace {\n  model {\n    group "Staff" {\n      a = person "A"\n      b = person "B"\n    }\n    s = softwareSystem "S"\n    a -> s\n  }\n  views {\n    systemContext s {\n      include *\n    }\n  }\n}'
+    const d = view(flat)
+    const staff = [...d.boundaries.values()].find((b) => b.label === 'Staff')!
+    expect(d.elements.get('a')!.parent).toBe(staff.id)
+    expect(d.elements.get('s')!.parent).toBeUndefined()
+    expect(render(flat, opts).svg).toContain('Staff')
   })
 })
 

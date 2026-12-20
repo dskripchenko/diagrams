@@ -10,7 +10,7 @@ import { DiagramError } from '../../core/errors'
 import type { Statement } from '../../core/scanner'
 import { parseStyle } from '../../core/style'
 import { lines } from '../text'
-import { STATIC_KINDS, type El, type Kind, type StyleRule, type ViewDef, type ViewKind, type Workspace } from './model'
+import { GROUP_SEPARATOR, STATIC_KINDS, type El, type Kind, type StyleRule, type ViewDef, type ViewKind, type Workspace } from './model'
 
 interface Tok {
   v: string
@@ -109,7 +109,7 @@ export function readWorkspace(source: string): Workspace {
     else list.push({ ...s })
   }
 
-  const ws: Workspace = { elements: [], byKey: new Map(), relationships: [], views: [], elementStyles: [], relationshipStyles: [] }
+  const ws: Workspace = { elements: [], byKey: new Map(), relationships: [], environments: new Map(), views: [], elementStyles: [], relationshipStyles: [] }
   const constants = new Map<string, string>()
   const archetypes = new Map<string, Archetype>()
   const pending: Pending[] = []
@@ -270,12 +270,13 @@ export function readWorkspace(source: string): Workspace {
 
       if (k === 'group' || k === 'enterprise') {
         if (!opens) return false
-        body({ ...scope, group: args[0]?.v ?? scope.group }, undefined)
+        body({ ...scope, group: args[0] ? (scope.group ? `${scope.group}${GROUP_SEPARATOR}${args[0].v}` : args[0].v) : scope.group }, undefined)
         return true
       }
       if (k === 'deploymentenvironment') {
         if (!args[0]) throw fail('A deployment environment needs a name', s, 'deploymentEnvironment "Live" { … }')
         if (scope.parent || scope.deployment) throw fail('A deployment environment goes in the model', s)
+        if (id) ws.environments.set(`${scope.prefix}${id}`, args[0].v)
         if (opens) body({ ...scope, env: args[0].v, deployment: true, prefix: hierarchical && id ? `${scope.prefix}${id}.` : scope.prefix })
         return opens
       }
@@ -355,7 +356,7 @@ export function readWorkspace(source: string): Workspace {
       } else if (kind === 'deployment') {
         if (!words[0] || words[0].quoted || !words[1]) throw fail('A deployment view needs the element it is about, or *, and the environment', s, 'deployment <identifier> "Live" "key" { include * }')
         view.scope = words[0].v
-        view.env = words[1].v
+        view.env = (words[1].quoted ? undefined : ws.environments.get(words[1].v)) ?? words[1].v
         rest = words.slice(2)
       } else if (kind === 'filtered') {
         if (!words[0] || !words[1] || !/^(include|exclude)$/i.test(words[1].v) || !words[2]) {

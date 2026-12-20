@@ -50,7 +50,7 @@ const { svg } = render(source, { view: 'Containers' })
 | `tags "…"`, `description "…"`, `technology "…"`, `location External` in einem Element | mehr dazu |
 | `a -> b "Beschreibung" "Technologie" "Tags"`, `-> b` oder `this -> b` in einem Element | Beziehungen |
 | `id = element "Name" "Metadaten" "Beschreibung" "Tags"` | ein eigenes Element für Custom- und dynamische Sichten |
-| `group "Name" { … }` | gelesen; seine Elemente gehören zum umgebenden Bereich |
+| `group "Name" { … }` | ein Rahmen mit dem Namen um seine Elemente, innerhalb des Rahmens ihres Systems; Gruppen lassen sich schachteln, `element.group` ist der ganze Pfad (`Außen/Innen`) |
 | `!identifiers hierarchical` | Bezeichner werden als `system.container.komponente` geschrieben |
 | `!constant NAME "Wert"`, `${NAME}` | Konstanten |
 | `archetypes { api = container { technology "REST" } }` | eigene Elementarten: `x = api "X"` |
@@ -63,7 +63,7 @@ const { svg } = render(source, { view: 'Containers' })
 | `systemLandscape`, `systemContext x`, `container x`, `component x` | statische Sichten; danach können `key`, `title` und `description` folgen |
 | `custom "Titel"` | eigene Elemente (`element`), ohne Grenzen |
 | `dynamic x { a -> b "Schritt" }` | nummerierte Schritte; `{ … }` darin fasst parallele Schritte zusammen; ein Schritt ohne Worte übernimmt die der Beziehung |
-| `deployment x "Live" { include * }` | die Knoten einer Umgebung mit ihren Instanzen |
+| `deployment x "Live" { include * }` | die Knoten einer Umgebung mit ihren Instanzen; die Umgebung ist ihr Name oder ihr Bezeichner (`live = deploymentEnvironment "Live"`) |
 | `filtered "key" include "Tag"` (oder `exclude`) | eine nach Tags gefilterte statische Sicht |
 | `include` und `exclude` | `*`, Bezeichner, `->x->`, `->x`, `x->`, `"a -> b"`, `element.tag==Tag`, `element.type==Container`, `element.parent==x`, `element.technology==…`, `element.group==…`, `element.properties[name]==…`, `relationship.tag==Tag` |
 | `autolayout lr` | ordnet die Sicht entlang ihrer Beziehungen (`tb`, `bt`, `lr`, `rl`) |

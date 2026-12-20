@@ -49,7 +49,7 @@ const { svg } = render(source, { view: 'Containers' })
 | `tags "…"`, `description "…"`, `technology "…"`, `location External` inside an element | more about it |
 | `a -> b "Description" "Technology" "Tags"`, `-> b` or `this -> b` inside an element | relationships |
 | `id = element "Name" "Metadata" "Description" "Tags"` | a custom element, for custom and dynamic views |
-| `group "Name" { … }` | read; its elements belong to the enclosing scope |
+| `group "Name" { … }` | a frame with the name around its elements, inside the frame of their system; groups nest, and `element.group` is the whole path (`Outer/Inner`) |
 | `!identifiers hierarchical` | identifiers are written as `system.container.component` |
 | `!constant NAME "value"`, `${NAME}` | constants |
 | `archetypes { api = container { technology "REST" } }` | your own element kinds: `x = api "X"` |
@@ -62,7 +62,7 @@ const { svg } = render(source, { view: 'Containers' })
 | `systemLandscape`, `systemContext x`, `container x`, `component x` | static views: `key`, `title` and `description` may follow |
 | `custom "title"` | custom elements (`element`), without boundaries |
 | `dynamic x { a -> b "Step" }` | numbered steps; `{ … }` inside one groups parallel steps; a step without words takes those of the relationship |
-| `deployment x "Live" { include * }` | the nodes of an environment with their instances |
+| `deployment x "Live" { include * }` | the nodes of an environment with their instances; the environment is its name or the identifier it was given (`live = deploymentEnvironment "Live"`) |
 | `filtered "key" include "Tag"` (or `exclude`) | a static view cut by tags |
 | `include` and `exclude` | `*`, identifiers, `->x->`, `->x`, `x->`, `"a -> b"`, `element.tag==Tag`, `element.type==Container`, `element.parent==x`, `element.technology==…`, `element.group==…`, `element.properties[name]==…`, `relationship.tag==Tag` |
 | `autolayout lr` | lays the view out along its relationships (`tb`, `bt`, `lr`, `rl`) |
