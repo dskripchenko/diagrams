@@ -44,6 +44,7 @@ render(source, {
   idPrefix,     // prefix for ids inside the SVG
   title,        // accessible title
   today,        // gantt: draw a "today" line at this date
+  view,         // Structurizr：要绘制的视图的键或标题
 })
 ```
 

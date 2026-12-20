@@ -19,6 +19,8 @@ export interface RenderOptions {
    * same diagram is shown twice; defaults to a hash of the source.
    */
   idPrefix?: string
+  /** Structurizr: the key or the title of the view to draw; the first view when omitted. */
+  view?: string
   /** Accessible title; defaults to the diagram's own title or its type. */
   title?: string
   /**
