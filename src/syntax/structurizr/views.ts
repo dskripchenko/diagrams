@@ -9,6 +9,7 @@ import type { Statement } from '../../core/scanner'
 import { parseStyle } from '../../core/style'
 import type { C4Boundary, C4Diagram, C4Element, C4Kind, C4Relation, ElementLevel, ElementShape, ElementStyle } from '../../diagrams/c4/parser'
 import {
+  GROUP_SEPARATOR,
   isDeployment,
   KIND_TYPE,
   modelRelationships,
@@ -527,12 +528,30 @@ function buildStatic(ws: Workspace, resolved: Resolved, view: ViewDef | undefine
     }
     return c.id
   }
+  // A group is a frame of its own around its elements, inside the frame of the scope they are in; a nested group, inside its outer one.
+  const groups = new Map<string, string>()
+  const groupBoundary = (scopeId: string, path: string[]): string => {
+    let outer = scopeId
+    for (let i = 1; i <= path.length; i++) {
+      const key = `${scopeId}\0${path.slice(0, i).join(GROUP_SEPARATOR)}`
+      let id = groups.get(key)
+      if (!id) {
+        id = `group_${groups.size + 1}`
+        groups.set(key, id)
+        d.boundaries.set(id, { id, kind: 'boundary', label: path[i - 1]!, parent: outer || undefined })
+        child(outer, id)
+      }
+      outer = id
+    }
+    return outer
+  }
   for (const e of resolved.els) {
     let parent = ''
     if (!resolved.flat) {
       if (e.kind === 'container' && e.parent && !shown.has(e.parent)) parent = systemBoundary(e.parent)
       else if (e.kind === 'component' && e.parent && !shown.has(e.parent)) parent = containerBoundary(e.parent)
     }
+    if (e.group) parent = groupBoundary(parent, e.group.split(GROUP_SEPARATOR))
     d.elements.set(e.id, element(ws, e, parent))
     child(parent, e.id)
   }

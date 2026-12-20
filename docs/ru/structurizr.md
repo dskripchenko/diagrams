@@ -49,7 +49,7 @@ const { svg } = render(source, { view: 'Containers' })
 | `tags "…"`, `description "…"`, `technology "…"`, `location External` внутри элемента | дополнительные сведения |
 | `a -> b "Описание" "Технология" "Теги"`, `-> b` или `this -> b` внутри элемента | связи |
 | `id = element "Имя" "Метаданные" "Описание" "Теги"` | собственный элемент для custom- и динамических представлений |
-| `group "Имя" { … }` | читается; его элементы относятся к охватывающей области |
+| `group "Имя" { … }` | рамка с именем вокруг его элементов, внутри рамки их системы; группы вкладываются, а `element.group` — весь путь (`Внешняя/Внутренняя`) |
 | `!identifiers hierarchical` | идентификаторы пишутся как `система.контейнер.компонент` |
 | `!constant NAME "значение"`, `${NAME}` | константы |
 | `archetypes { api = container { technology "REST" } }` | собственные виды элементов: `x = api "X"` |
@@ -62,7 +62,7 @@ const { svg } = render(source, { view: 'Containers' })
 | `systemLandscape`, `systemContext x`, `container x`, `component x` | статические представления; далее могут идти `key`, `title` и `description` |
 | `custom "заголовок"` | собственные элементы (`element`), без границ |
 | `dynamic x { a -> b "Шаг" }` | нумерованные шаги; `{ … }` внутри объединяет параллельные шаги; шаг без слов берёт слова связи |
-| `deployment x "Live" { include * }` | узлы окружения с их экземплярами |
+| `deployment x "Live" { include * }` | узлы окружения с их экземплярами; окружение — его название или идентификатор (`live = deploymentEnvironment "Live"`) |
 | `filtered "key" include "Тег"` (или `exclude`) | статическое представление, отфильтрованное по тегам |
 | `include` и `exclude` | `*`, идентификаторы, `->x->`, `->x`, `x->`, `"a -> b"`, `element.tag==Тег`, `element.type==Container`, `element.parent==x`, `element.technology==…`, `element.group==…`, `element.properties[имя]==…`, `relationship.tag==Тег` |
 | `autolayout lr` | раскладывает представление вдоль связей (`tb`, `bt`, `lr`, `rl`) |

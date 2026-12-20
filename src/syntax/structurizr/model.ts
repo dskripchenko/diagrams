@@ -40,6 +40,9 @@ export const KIND_TYPE: Record<Kind, string> = {
   containerinstance: 'ContainerInstance',
 }
 
+/** Joins the names of nested groups in `El.group`, as Structurizr's default group separator does. */
+export const GROUP_SEPARATOR = '/'
+
 export interface El {
   /** What it is called in the diagram's data: the identifier, made safe. */
   id: string
@@ -129,6 +132,8 @@ export interface Workspace {
   elements: El[]
   byKey: Map<string, El>
   relationships: Rel[]
+  /** The environments' identifiers (`live = deploymentEnvironment "Live"`) and their names. */
+  environments: Map<string, string>
   views: ViewDef[]
   elementStyles: StyleRule[]
   relationshipStyles: StyleRule[]
