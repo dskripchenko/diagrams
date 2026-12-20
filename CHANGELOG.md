@@ -1,5 +1,11 @@
 # @dskripchenko/diagrams
 
+## 1.5.1
+
+### Patch Changes
+
+- 02b02c9: Structurizr: a `group` is drawn as a frame with its name around its elements (nested groups nest), and a deployment view takes its environment by the identifier it was given as well as by its name.
+
 ## 1.5.0
 
 ### Minor Changes
