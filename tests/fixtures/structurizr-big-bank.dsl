@@ -1,12 +1,12 @@
 workspace "Big Bank plc" "Internet banking" {
   !identifiers hierarchical
-  !constant ENV "Live"
+  !const ENV "Live"
   model {
     properties {
       "structurizr.groupSeparator" "/"
     }
     customer = person "Personal Customer" "A customer of the bank." "Customer"
-    enterprise "Big Bank plc" {
+    group "Big Bank plc" {
       supportStaff = person "Customer Service Staff" "Staff" "Bank Staff"
       mainframe = softwareSystem "Mainframe Banking System" "Stores core info." "Existing System"
       email = softwareSystem "E-mail System" "Exchange" "Existing System"
@@ -62,7 +62,6 @@ workspace "Big Bank plc" "Internet banking" {
     }
     container ibs "Containers" {
       include *
-      autolayout lr
     }
     component ibs.apiApplication "Components" {
       include *

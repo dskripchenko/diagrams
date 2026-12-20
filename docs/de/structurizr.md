@@ -49,6 +49,7 @@ const { svg } = render(source, { view: 'Containers' })
 | `id = component "Name" "Beschreibung" "Technologie" "Tags"` | eine Komponente |
 | `tags "…"`, `description "…"`, `technology "…"`, `location External` in einem Element | mehr dazu |
 | `a -> b "Beschreibung" "Technologie" "Tags"`, `-> b` oder `this -> b` in einem Element | Beziehungen |
+| `id = element "Name" "Metadaten" "Beschreibung" "Tags"` | ein eigenes Element für Custom- und dynamische Sichten |
 | `group "Name" { … }` | gelesen; seine Elemente gehören zum umgebenden Bereich |
 | `!identifiers hierarchical` | Bezeichner werden als `system.container.komponente` geschrieben |
 | `!constant NAME "Wert"`, `${NAME}` | Konstanten |
@@ -60,20 +61,21 @@ const { svg } = render(source, { view: 'Containers' })
 | Syntax | |
 |---|---|
 | `systemLandscape`, `systemContext x`, `container x`, `component x` | statische Sichten; danach können `key`, `title` und `description` folgen |
-| `custom "Titel"` | beliebige Elemente, ohne Grenzen |
+| `custom "Titel"` | eigene Elemente (`element`), ohne Grenzen |
 | `dynamic x { a -> b "Schritt" }` | nummerierte Schritte; `{ … }` darin fasst parallele Schritte zusammen; ein Schritt ohne Worte übernimmt die der Beziehung |
 | `deployment x "Live" { include * }` | die Knoten einer Umgebung mit ihren Instanzen |
 | `filtered "key" include "Tag"` (oder `exclude`) | eine nach Tags gefilterte statische Sicht |
-| `include` und `exclude` | `*`, Bezeichner, `->x->`, `->x`, `x->`, `a -> b`, `element.tag==Tag`, `element.type==Container`, `element.parent==x`, `element.technology==…`, `element.group==…`, `element.properties[name]==…`, `relationship.tag==Tag` |
+| `include` und `exclude` | `*`, Bezeichner, `->x->`, `->x`, `x->`, `"a -> b"`, `element.tag==Tag`, `element.type==Container`, `element.parent==x`, `element.technology==…`, `element.group==…`, `element.properties[name]==…`, `relationship.tag==Tag` |
 | `autolayout lr` | ordnet die Sicht entlang ihrer Beziehungen (`tb`, `bt`, `lr`, `rl`) |
 
 **Was eine Sicht zeigt.** Kontext: Personen und Softwaresysteme. Container:
 die Container des Systems in seiner Grenze, mit Personen und Systemen
 darum. Komponenten: die Komponenten des Containers in seiner Grenze, mit
 Containern, Personen und Systemen darum. `include *` nimmt, was auch das
-echte Structurizr nimmt. Beziehungen zwischen Elementen, die die Sicht nicht
-zeigt, verbinden deren nächste gezeigte Eltern (der Aufruf eines Containers
-an ein anderes System wird zu dem des Systems), einmal. Eine
+echte Structurizr nimmt. Eine Sicht zeichnet die Beziehungen des Modells zwischen den Elementen, die sie zeigt. Eine
+Beziehung zwischen inneren Elementen impliziert eine zwischen den Elementen
+darüber (der Aufruf einer Komponente ist auch der ihres Containers), aber
+nur, wo die Quelle noch keine zu diesem Ziel hat, wie in Structurizr. Eine
 Deployment-Sicht zeichnet die Beziehungen des Modells zwischen den
 Instanzen der Elemente innerhalb einer Deployment-Gruppe.
 
@@ -93,7 +95,7 @@ styles {
 ```
 
 `background`, `color` und `stroke` eines Elements, `color` einer
-Beziehung. `shape` zeichnet `Cylinder` als Zylinder, `Pipe` als Rohr,
+Beziehung (nicht einer implizierten: sie hat kein `Relationship`-Tag, wie in Structurizr). `shape` zeichnet `Cylinder` als Zylinder, `Pipe` als Rohr,
 `Person` und `Robot` als Person; die anderen Formen sind Rechtecke.
 `External` (oder `location External`) zeichnet ein externes Element,
 `Database` einen Zylinder, `Queue` ein Rohr.

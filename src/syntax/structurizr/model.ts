@@ -6,12 +6,13 @@ export type Kind =
   | 'softwaresystem'
   | 'container'
   | 'component'
+  | 'customelement'
   | 'deploymentnode'
   | 'infrastructurenode'
   | 'softwaresysteminstance'
   | 'containerinstance'
 
-export const STATIC_KINDS: readonly Kind[] = ['person', 'softwaresystem', 'container', 'component']
+export const STATIC_KINDS: readonly Kind[] = ['person', 'softwaresystem', 'container', 'component', 'customelement']
 
 /** The tags every element of a kind has; styles can use them. */
 export const KIND_TAG: Record<Kind, string> = {
@@ -19,6 +20,7 @@ export const KIND_TAG: Record<Kind, string> = {
   softwaresystem: 'Software System',
   container: 'Container',
   component: 'Component',
+  customelement: 'Element',
   deploymentnode: 'Deployment Node',
   infrastructurenode: 'Infrastructure Node',
   softwaresysteminstance: 'Software System Instance',
@@ -31,6 +33,7 @@ export const KIND_TYPE: Record<Kind, string> = {
   softwaresystem: 'SoftwareSystem',
   container: 'Container',
   component: 'Component',
+  customelement: 'CustomElement',
   deploymentnode: 'DeploymentNode',
   infrastructurenode: 'InfrastructureNode',
   softwaresysteminstance: 'SoftwareSystemInstance',
@@ -70,6 +73,8 @@ export interface Rel {
   description?: string
   technology?: string
   tags: string[]
+  /** Made from a relationship between elements inside these two. */
+  implied?: boolean
   s: Statement
 }
 
@@ -150,6 +155,33 @@ export function tagsOf(e: El): string[] {
 export function selfAndAncestors(e: El): El[] {
   const out: El[] = []
   for (let x: El | undefined = e; x; x = x.parent) out.push(x)
+  return out
+}
+
+const impliedCache = new WeakMap<Workspace, Rel[]>()
+
+/**
+ * The relationships of the model: the ones written and the ones they imply
+ * between the elements above their ends. Like Structurizr's default, a
+ * relationship is implied only where its source has none to that
+ * destination yet, so what is written first wins.
+ */
+export function modelRelationships(ws: Workspace): Rel[] {
+  const cached = impliedCache.get(ws)
+  if (cached) return cached
+  const out: Rel[] = []
+  const has = (a: El, b: El): boolean => out.some((r) => r.from === a && r.to === b)
+  for (const r of ws.relationships) {
+    out.push(r)
+    if (isDeployment(r.from) || isDeployment(r.to)) continue
+    for (const a of selfAndAncestors(r.from)) {
+      for (const b of selfAndAncestors(r.to)) {
+        if ((a === r.from && b === r.to) || within(a, b) || within(b, a) || has(a, b)) continue
+        out.push({ ...r, from: a, to: b, implied: true })
+      }
+    }
+  }
+  impliedCache.set(ws, out)
   return out
 }
 

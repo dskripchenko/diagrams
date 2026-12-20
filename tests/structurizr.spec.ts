@@ -78,9 +78,19 @@ describe('Structurizr: what a view shows', () => {
     expect(ids(d.elements)).toEqual(['ibs_database'])
     expect(d.boundaries.get('ibs')).toMatchObject({ kind: 'system' })
   })
-  it('lifts a relationship to the element that is shown', () => {
+  it('draws the relationships the written ones imply between the elements above their ends', () => {
     const d = view(bank, 'SystemLandscape')
-    expect(edges(d)).toEqual(['customer>ibs', 'customer>ibs', 'ibs>customer', 'ibs>email', 'ibs>mainframe'])
+    expect(edges(d)).toEqual(['customer>ibs', 'ibs>customer', 'ibs>email', 'ibs>mainframe'])
+  })
+  it('implies a relationship only where there is none yet, as Structurizr does', () => {
+    // customer -> web "Visits" is written first, so customer -> single-page app "Views balances" implies nothing
+    const d = view(bank, 'SystemLandscape')
+    expect(d.relations.filter((r) => r.from === 'customer' && r.to === 'ibs').map((r) => r.label)).toEqual(['Visits'])
+  })
+  it('gives an implied relationship no tags, so a style for the tag does not reach it', () => {
+    const src = 'workspace {\n  model {\n    u = person "U"\n    s = softwareSystem "S" {\n      a = container "A"\n    }\n    u -> a "Uses"\n  }\n  views {\n    systemContext s {\n      include *\n    }\n    container s {\n      include *\n    }\n    styles {\n      relationship "Relationship" {\n        color #ff0000\n      }\n    }\n  }\n}'
+    expect(view(src, 'SystemContext-001').relations[0]!.style).toBeUndefined()
+    expect(view(src, 'Container-001').relations[0]!.style).toMatchObject({ line: '#ff0000' })
   })
 })
 
@@ -104,12 +114,26 @@ describe('Structurizr: include and exclude', () => {
     const src = 'workspace {\n  model {\n    s = softwareSystem "S" {\n      w = container "W"\n    }\n  }\n  views {\n    systemContext s {\n      include w\n    }\n  }\n}'
     expect(error(src).message).toMatch(/cannot be added/)
   })
-  it('draws a custom view with any elements, without boundaries', () => {
-    const src = 'workspace {\n  model {\n    s = softwareSystem "S" {\n      w = container "W"\n    }\n    u = person "U"\n    u -> w "Uses"\n  }\n  views {\n    custom "mix" {\n      include u w\n    }\n  }\n}'
+  it('draws a custom view with custom elements, without boundaries', () => {
+    const src = 'workspace {\n  model {\n    a = element "Legacy" "Mainframe" "Old" "Tag"\n    b = element "Batch"\n    u = person "U"\n    a -> b "Feeds"\n  }\n  views {\n    custom "mix" {\n      include *\n    }\n  }\n}'
     const d = view(src)
-    expect(ids(d.elements)).toEqual(['u', 'w'])
+    expect(ids(d.elements)).toEqual(['a', 'b'])
+    expect(d.elements.get('a')).toMatchObject({ label: 'Legacy', techn: 'Mainframe', description: 'Old' })
     expect(d.boundaries.size).toBe(0)
-    expect(edges(d)).toEqual(['u>w'])
+    expect(edges(d)).toEqual(['a>b'])
+  })
+  it('keeps people and systems out of a custom view', () => {
+    const src = 'workspace {\n  model {\n    u = person "U"\n  }\n  views {\n    custom "mix" {\n      include u\n    }\n  }\n}'
+    expect(error(src).message).toMatch(/cannot be added/)
+  })
+  it('takes ->x-> as one expression', () => {
+    const src = 'workspace {\n  model {\n    a = softwareSystem "A"\n    b = softwareSystem "B"\n    c = softwareSystem "C"\n    a -> b\n    b -> c\n  }\n  views {\n    systemLandscape {\n      include ->b-> c\n    }\n  }\n}'
+    expect(ids(view(src).elements)).toEqual(['a', 'b', 'c'])
+  })
+  it('takes relationship expressions with or without quotes', () => {
+    const base = 'workspace {\n  model {\n    a = softwareSystem "A"\n    b = softwareSystem "B"\n    a -> b\n  }\n  views {\n    systemLandscape {\n      include *\n      exclude EXPR\n    }\n  }\n}'
+    expect(view(base.replace('EXPR', '"a -> b"')).relations).toHaveLength(0)
+    expect(view(base.replace('EXPR', 'a -> b')).relations).toHaveLength(0)
   })
 })
 
@@ -154,9 +178,13 @@ describe('Structurizr: deployment views', () => {
     expect(labels).toEqual(expect.arrayContaining(['Web Browser', 'Apache Tomcat', 'Oracle', 'bigbank-api*** x8']))
     expect([...d.elements.values()].map((e) => e.label).sort()).toEqual(['API Application', 'Database', 'Single-Page Application'])
   })
-  it('draws the relationships of the model between the instances, a component-level one included', () => {
+  it('draws the relationships of the model between the instances, an implied one included', () => {
     const d = view(bank, 'LiveDeployment')
-    expect(d.relations.map((r) => r.label).sort()).toEqual(['Makes API calls to', 'Reads from', 'Signs in'])
+    expect(d.relations.map((r) => r.label).sort()).toEqual(['Makes API calls to', 'Reads from'])
+  })
+  it('takes a container for its instances', () => {
+    const src = bank.replace('deployment ibs "Live" "LiveDeployment" {\n      include *', 'deployment ibs "Live" "LiveDeployment" {\n      include ibs.database ibs.singlePage')
+    expect([...view(src, 'LiveDeployment').elements.values()].map((e) => e.label).sort()).toEqual(['Database', 'Single-Page Application'])
   })
   it('keeps the instances of a deployment group apart from the others', () => {
     const src = 'workspace {\n  model {\n    s = softwareSystem "S" {\n      a = container "A"\n      b = container "B"\n      a -> b "Calls"\n    }\n    deploymentEnvironment "Live" {\n      deploymentNode "N1" {\n        containerInstance a "G1"\n        containerInstance b "G1"\n      }\n      deploymentNode "N2" {\n        containerInstance b "G2"\n      }\n    }\n  }\n  views {\n    deployment s "Live" {\n      include *\n    }\n  }\n}'
@@ -175,7 +203,7 @@ describe('Structurizr: styles', () => {
     expect(d.elements.get('customer')!.style).toMatchObject({ fill: '#08427b' })
     expect(d.elements.get('mainframe')!.style).toMatchObject({ fill: '#999999' })
     expect(d.elements.get('ibs_database')!.shape).toBe('db')
-    expect(d.relations[0]!.style).toMatchObject({ line: '#ff0000' })
+    expect(d.relations.find((r) => r.label === 'Delivers')!.style).toMatchObject({ line: '#ff0000' })
   })
   it('refuses a colour it cannot read', () => {
     const src = 'workspace {\n  model {\n    u = person "U"\n  }\n  views {\n    styles {\n      element "Person" {\n        background notacolour#\n      }\n    }\n  }\n}'

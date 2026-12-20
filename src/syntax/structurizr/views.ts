@@ -11,6 +11,7 @@ import type { C4Boundary, C4Diagram, C4Element, C4Kind, C4Relation, ElementLevel
 import {
   isDeployment,
   KIND_TYPE,
+  modelRelationships,
   selfAndAncestors,
   STATIC_KINDS,
   tagsOf,
@@ -114,7 +115,7 @@ function elementLook(ws: Workspace, e: El): { style?: ElementStyle; shape?: Elem
 
 function relationLook(ws: Workspace, tags: string[]): C4Relation['style'] {
   let line: string | undefined
-  for (const tag of ['Relationship', ...tags]) for (const r of ws.relationshipStyles) if (r.tag === tag) line = r.color ?? line
+  for (const tag of tags) for (const r of ws.relationshipStyles) if (r.tag === tag) line = r.color ?? line
   const c = colour(line)
   return c ? { line: c, text: c } : undefined
 }
@@ -136,13 +137,15 @@ interface Hit {
   rel?: RelPattern
 }
 
+const effectiveTags = (r: Rel): string[] => (r.implied ? [] : ['Relationship', ...r.tags])
+
 const isStaticRel = (r: Rel): boolean => !isDeployment(r.from) && !isDeployment(r.to)
 
 function connected(ws: Workspace, a: El, b: El, direction?: 'out' | 'in'): boolean {
-  return ws.relationships.some((r) => {
+  return modelRelationships(ws).some((r) => {
     if (!isStaticRel(r)) return false
-    const out = within(r.from, a) && within(r.to, b)
-    const back = within(r.from, b) && within(r.to, a)
+    const out = r.from === a && r.to === b
+    const back = r.from === b && r.to === a
     return direction === 'out' ? out : direction === 'in' ? back : out || back
   })
 }
@@ -213,6 +216,7 @@ interface LRel {
   to: El
   description?: string
   technology?: string
+  /** The tags it has: a written relationship also has "Relationship"; an implied one has none. */
   tags: string[]
   index?: string
   s: Statement
@@ -231,7 +235,7 @@ const ALLOWED: Record<string, Kind[]> = {
   systemcontext: ['person', 'softwaresystem'],
   container: ['person', 'softwaresystem', 'container'],
   component: ['person', 'softwaresystem', 'container', 'component'],
-  custom: [...STATIC_KINDS],
+  custom: ['customelement'],
   dynamic: [...STATIC_KINDS],
 }
 
@@ -270,7 +274,7 @@ function defaults(ws: Workspace, view: ViewDef, scope: El | undefined, pool: El[
 }
 
 /** The elements and the relationships a rule set leaves. */
-function applyRules(ws: Workspace, view: ViewDef, pool: El[], star: () => El[], check: (e: El, s: Statement) => void): { set: Set<El>; excluded: RelPattern[] } {
+function applyRules(ws: Workspace, view: ViewDef, pool: El[], star: () => El[], check: (e: El, s: Statement) => void, expand?: (e: El) => El[]): { set: Set<El>; excluded: RelPattern[] } {
   const set = new Set<El>()
   const excluded: RelPattern[] = []
   const rules = view.rules.length > 0 ? view.rules : [{ op: 'include' as const, expressions: ['*'], s: view.s }]
@@ -280,11 +284,11 @@ function applyRules(ws: Workspace, view: ViewDef, pool: El[], star: () => El[], 
       if (rule.op === 'include') {
         for (const e of hit.els) {
           if (hit.explicit) check(e, rule.s)
-          if (pool.includes(e)) set.add(e)
+          for (const x of hit.explicit && expand ? expand(e) : [e]) if (pool.includes(x)) set.add(x)
         }
       } else {
         if (hit.rel) excluded.push(hit.rel)
-        else for (const e of hit.els) set.delete(e)
+        else for (const e of hit.els) for (const x of hit.explicit && expand ? expand(e) : [e]) set.delete(x)
       }
     }
   }
@@ -295,23 +299,18 @@ function excludedRel(excluded: RelPattern[], from: El, to: El, tags: string[]): 
   return excluded.some((p) => (p.tag !== undefined ? tags.includes(p.tag) : (!p.from || p.from === from) && (!p.to || p.to === to)))
 }
 
-/** The relationships between what is shown, a hidden end lifted to the nearest shown element above it. */
-function lift(ws: Workspace, shown: Set<El>, excluded: RelPattern[]): LRel[] {
-  const nearest = (e: El): El | undefined => selfAndAncestors(e).find((x) => shown.has(x))
+/** The relationships of the model between what is shown. */
+function between(ws: Workspace, shown: Set<El>, excluded: RelPattern[]): LRel[] {
   const out: LRel[] = []
   const seen = new Set<string>()
-  for (const r of ws.relationships) {
-    if (!isStaticRel(r)) continue
-    const from = nearest(r.from)
-    const to = nearest(r.to)
-    if (!from || !to || from === to || within(from, to) || within(to, from)) continue
-    const explicit = from === r.from && to === r.to
-    const tags = explicit ? ['Relationship', ...r.tags] : ['Relationship']
-    if (excludedRel(excluded, from, to, tags)) continue
-    const key = `${from.id}→${to.id}→${r.description ?? ''}→${r.technology ?? ''}`
+  for (const r of modelRelationships(ws)) {
+    if (!isStaticRel(r) || !shown.has(r.from) || !shown.has(r.to)) continue
+    const tags = effectiveTags(r)
+    if (excludedRel(excluded, r.from, r.to, tags)) continue
+    const key = `${r.from.id}→${r.to.id}→${r.description ?? ''}→${r.technology ?? ''}`
     if (seen.has(key)) continue
     seen.add(key)
-    out.push({ from, to, description: r.description, technology: r.technology, tags: explicit ? r.tags : [], s: r.s })
+    out.push({ from: r.from, to: r.to, description: r.description, technology: r.technology, tags, s: r.s })
   }
   return out
 }
@@ -326,7 +325,7 @@ function resolveStatic(ws: Workspace, view: ViewDef): Resolved {
   }
   const { set, excluded } = applyRules(ws, view, pool, () => defaults(ws, view, scope, pool), check)
   const els = ws.elements.filter((e) => set.has(e))
-  return { kind: KINDS_OF[view.kind]!, els, rels: lift(ws, set, excluded), flat: view.kind === 'custom' }
+  return { kind: KINDS_OF[view.kind]!, els, rels: between(ws, set, excluded), flat: view.kind === 'custom' }
 }
 
 function resolveDynamic(ws: Workspace, view: ViewDef): Resolved {
@@ -345,8 +344,8 @@ function resolveDynamic(ws: Workspace, view: ViewDef): Resolved {
     set.add(from)
     set.add(to)
     // A step without words says what the relationship it follows says.
-    const model = ws.relationships.find((r) => r.from === from && r.to === to)
-    rels.push({ from, to, description: step.description ?? model?.description, technology: step.technology ?? model?.technology, tags: model?.tags ?? [], index: step.index, s: step.s })
+    const model = modelRelationships(ws).find((r) => r.from === from && r.to === to)
+    rels.push({ from, to, description: step.description ?? model?.description, technology: step.technology ?? model?.technology, tags: model ? effectiveTags(model) : [], index: step.index, s: step.s })
   }
   return { kind: 'C4Dynamic', els: ws.elements.filter((e) => set.has(e)), rels }
 }
@@ -360,7 +359,7 @@ function resolveFiltered(ws: Workspace, view: ViewDef, depth: number): Resolved 
   const keep = (tags: string[]): boolean => (view.mode === 'include' ? wanted.some((t) => tags.includes(t)) : !wanted.some((t) => tags.includes(t)))
   const els = inner.els.filter((e) => keep(tagsOf(e)))
   const shown = new Set(els)
-  const rels = inner.rels.filter((r) => shown.has(r.from) && shown.has(r.to) && keep(['Relationship', ...r.tags]))
+  const rels = inner.rels.filter((r) => shown.has(r.from) && shown.has(r.to) && keep(r.tags))
   return { ...inner, els, rels }
 }
 
@@ -393,9 +392,11 @@ function resolveDeployment(ws: Workspace, view: ViewDef): DeploymentResolved {
     return leaves
   }
   const check = (e: El, s: Statement): void => {
-    if (!isDeployment(e) || e.env !== view.env) throw err(`${e.name} is not in the deployment environment "${view.env}"`, s)
+    if (isDeployment(e) && e.env !== view.env) throw err(`${e.name} is not in the deployment environment "${view.env}"`, s)
   }
-  const { set, excluded } = applyRules(ws, view, env, star, check)
+  // A container or a software system stands for its instances.
+  const expand = (e: El): El[] => (isDeployment(e) ? [e] : env.filter((x) => x.instanceOf && within(x.instanceOf, e)))
+  const { set, excluded } = applyRules(ws, view, env, star, check, expand)
   // A node brings what is inside it.
   for (const e of [...set]) if (e.kind === 'deploymentnode') for (const x of env) if (isLeaf(x) && within(x, e)) set.add(x)
   const leaves = env.filter((e) => isLeaf(e) && set.has(e))
@@ -406,27 +407,26 @@ function resolveDeployment(ws: Workspace, view: ViewDef): DeploymentResolved {
 
   const rels: LRel[] = []
   const seen = new Set<string>()
-  const add = (from: El, to: El, r: Rel, explicit: boolean): void => {
-    const tags = explicit ? ['Relationship', ...r.tags] : ['Relationship']
+  const add = (from: El, to: El, r: Rel): void => {
+    const tags = effectiveTags(r)
     if (excludedRel(excluded, from, to, tags)) return
     const key = `${from.id}→${to.id}→${r.description ?? ''}→${r.technology ?? ''}`
     if (seen.has(key)) return
     seen.add(key)
-    rels.push({ from, to, description: r.description, technology: r.technology, tags: explicit ? r.tags : [], s: r.s })
+    rels.push({ from, to, description: r.description, technology: r.technology, tags, s: r.s })
   }
   const groupsOf = (e: El): string[] => (e.groups.length > 0 ? e.groups : ['Default'])
-  for (const r of ws.relationships) {
+  for (const r of modelRelationships(ws)) {
     if (isStaticRel(r)) {
       // A relationship of the model is between the instances of its ends, within a deployment group.
       for (const a of leaves) {
-        if (!a.instanceOf || !(within(r.from, a.instanceOf) || within(a.instanceOf, r.from))) continue
+        if (a.instanceOf !== r.from) continue
         for (const b of leaves) {
-          if (a === b || !b.instanceOf || !(within(r.to, b.instanceOf) || within(b.instanceOf, r.to)) || a.instanceOf === b.instanceOf) continue
-          if (!groupsOf(a).some((g) => groupsOf(b).includes(g))) continue
-          add(a, b, r, a.instanceOf === r.from && b.instanceOf === r.to)
+          if (b.instanceOf !== r.to || !groupsOf(a).some((g) => groupsOf(b).includes(g))) continue
+          add(a, b, r)
         }
       }
-    } else if (leaves.includes(r.from) && leaves.includes(r.to)) add(r.from, r.to, r, true)
+    } else if (leaves.includes(r.from) && leaves.includes(r.to)) add(r.from, r.to, r)
   }
   return { nodes, leaves, rels }
 }
@@ -440,6 +440,7 @@ const LEVEL: Record<Kind, ElementLevel> = {
   softwaresystem: 'system',
   container: 'container',
   component: 'component',
+  customelement: 'container',
   deploymentnode: 'container',
   infrastructurenode: 'container',
   softwaresysteminstance: 'system',

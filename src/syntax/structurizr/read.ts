@@ -10,7 +10,7 @@ import { DiagramError } from '../../core/errors'
 import type { Statement } from '../../core/scanner'
 import { parseStyle } from '../../core/style'
 import { lines } from '../text'
-import type { El, Kind, StyleRule, ViewDef, ViewKind, Workspace } from './model'
+import { STATIC_KINDS, type El, type Kind, type StyleRule, type ViewDef, type ViewKind, type Workspace } from './model'
 
 interface Tok {
   v: string
@@ -60,6 +60,7 @@ const KINDS: Record<string, Kind> = {
   softwaresystem: 'softwaresystem',
   container: 'container',
   component: 'component',
+  element: 'customelement',
   deploymentnode: 'deploymentnode',
   infrastructurenode: 'infrastructurenode',
   softwaresysteminstance: 'softwaresysteminstance',
@@ -173,10 +174,10 @@ export function readWorkspace(source: string): Workspace {
 
   /** What the kind takes from its arguments. */
   function declare(kind: Kind, base: Archetype | undefined, id: string | undefined, t: Tok[], scope: Scope, s: Statement): El {
-    const isStatic = kind === 'person' || kind === 'softwaresystem' || kind === 'container' || kind === 'component'
+    const isStatic = STATIC_KINDS.includes(kind)
     if (isStatic && scope.deployment) throw fail(`A ${kind} is declared in the model, not in a deployment environment`, s)
     if (!isStatic && !scope.deployment) throw fail(`A ${kind} goes inside a deployment environment`, s, 'deploymentEnvironment "Live" { … }')
-    if ((kind === 'person' || kind === 'softwaresystem') && scope.parent) throw fail(`A ${kind === 'person' ? 'person' : 'software system'} cannot be inside ${scope.parent.name}`, s)
+    if ((kind === 'person' || kind === 'softwaresystem' || kind === 'customelement') && scope.parent) throw fail(`${kind === 'person' ? 'A person' : kind === 'customelement' ? 'An element' : 'A software system'} cannot be inside ${scope.parent.name}`, s)
     if (kind === 'container' && scope.parent?.kind !== 'softwaresystem') throw fail('A container goes inside a software system', s, 'softwareSystem "Name" { container "Name" }')
     if (kind === 'component' && scope.parent?.kind !== 'container') throw fail('A component goes inside a container', s, 'container "Name" { component "Name" }')
 
@@ -188,6 +189,7 @@ export function readWorkspace(source: string): Workspace {
     }
     if (!instance && !t[0]) throw fail(`A ${kind} needs a name`, s, `${kind} "Name"`)
     const a = t.map((x) => x.v)
+    // A custom element is `element "Name" "Metadata" "Description" "Tags"`.
     const tagsAt = instance || kind === 'person' || kind === 'softwaresystem' ? 2 : 3
     const e: El = {
       id: safeId(key || `${kind}${++anonymous}`),
@@ -204,8 +206,9 @@ export function readWorkspace(source: string): Workspace {
     }
     if (instance) e.instanceRef = a[0]
     else {
-      e.description = a[1] || base?.description
-      if (kind !== 'person' && kind !== 'softwaresystem') e.technology = a[2] || base?.technology
+      e.description = (kind === 'customelement' ? a[2] : a[1]) || base?.description
+      if (kind === 'customelement') e.technology = a[1] || base?.technology
+      else if (kind !== 'person' && kind !== 'softwaresystem') e.technology = a[2] || base?.technology
       if (kind === 'deploymentnode') e.instances = a[4] || undefined
     }
     ws.elements.push(e)
@@ -418,7 +421,6 @@ export function readWorkspace(source: string): Workspace {
         for (let i = 1; i < t.length; i++) {
           const e = t[i]!
           if (!e.quoted && e.v === '->' && expressions.length > 0 && t[i + 1]) expressions.push(`${expressions.pop()}->${t[++i]!.v}`)
-          else if (!e.quoted && e.v.endsWith('->') && e.v !== '->' && t[i + 1]) expressions.push(`${e.v}${t[++i]!.v}`)
           else expressions.push(e.v)
         }
         view.rules.push({ op: k, expressions, s })

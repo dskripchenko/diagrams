@@ -48,6 +48,7 @@ const { svg } = render(source, { view: 'Containers' })
 | `id = component "Name" "Description" "Technology" "Tags"` | a component |
 | `tags "…"`, `description "…"`, `technology "…"`, `location External` inside an element | more about it |
 | `a -> b "Description" "Technology" "Tags"`, `-> b` or `this -> b` inside an element | relationships |
+| `id = element "Name" "Metadata" "Description" "Tags"` | a custom element, for custom and dynamic views |
 | `group "Name" { … }` | read; its elements belong to the enclosing scope |
 | `!identifiers hierarchical` | identifiers are written as `system.container.component` |
 | `!constant NAME "value"`, `${NAME}` | constants |
@@ -59,20 +60,22 @@ const { svg } = render(source, { view: 'Containers' })
 | Syntax | |
 |---|---|
 | `systemLandscape`, `systemContext x`, `container x`, `component x` | static views: `key`, `title` and `description` may follow |
-| `custom "title"` | any elements, without boundaries |
+| `custom "title"` | custom elements (`element`), without boundaries |
 | `dynamic x { a -> b "Step" }` | numbered steps; `{ … }` inside one groups parallel steps; a step without words takes those of the relationship |
 | `deployment x "Live" { include * }` | the nodes of an environment with their instances |
 | `filtered "key" include "Tag"` (or `exclude`) | a static view cut by tags |
-| `include` and `exclude` | `*`, identifiers, `->x->`, `->x`, `x->`, `a -> b`, `element.tag==Tag`, `element.type==Container`, `element.parent==x`, `element.technology==…`, `element.group==…`, `element.properties[name]==…`, `relationship.tag==Tag` |
+| `include` and `exclude` | `*`, identifiers, `->x->`, `->x`, `x->`, `"a -> b"`, `element.tag==Tag`, `element.type==Container`, `element.parent==x`, `element.technology==…`, `element.group==…`, `element.properties[name]==…`, `relationship.tag==Tag` |
 | `autolayout lr` | lays the view out along its relationships (`tb`, `bt`, `lr`, `rl`) |
 
 **What a view shows.** A context view: people and software systems. A
 container view: the system's containers inside a boundary, with the people
 and systems around it. A component view: the container's components
 inside its boundary, with the containers, people and systems around it.
-`include *` takes what the real Structurizr takes. Relationships between
-elements the view does not show are drawn between their nearest shown
-parents (a container's call to another system becomes the system's), once.
+`include *` takes what the real Structurizr takes. A view draws the
+relationships of the model between the elements it shows. A relationship
+written between inner elements implies one between the elements above
+them (a component's call is its container's call too), but only where the
+source has none to that destination yet, as in Structurizr.
 A deployment view draws the relationships of the model between the
 instances of the elements, within a deployment group.
 
@@ -92,7 +95,7 @@ styles {
 ```
 
 `background`, `color` and `stroke` of an element, `color` of a
-relationship. `shape` draws `Cylinder` as a cylinder, `Pipe` as a pipe,
+relationship (not of an implied one: it has no `Relationship` tag, as in Structurizr). `shape` draws `Cylinder` as a cylinder, `Pipe` as a pipe,
 `Person` and `Robot` as a person; the other shapes are boxes.
 `External` (or `location External`) draws an external element,
 `Database` a cylinder, `Queue` a pipe.

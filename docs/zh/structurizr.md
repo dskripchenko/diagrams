@@ -43,6 +43,7 @@ const { svg } = render(source, { view: 'Containers' })
 | `id = component "名称" "描述" "技术" "标签"` | 组件 |
 | 元素内的 `tags "…"`、`description "…"`、`technology "…"`、`location External` | 更多信息 |
 | `a -> b "描述" "技术" "标签"`、元素内的 `-> b` 或 `this -> b` | 关系 |
+| `id = element "名称" "元数据" "描述" "标签"` | 自定义元素，用于 custom 视图和动态视图 |
 | `group "名称" { … }` | 读取；其中元素归属外层作用域 |
 | `!identifiers hierarchical` | 标识符写作 `系统.容器.组件` |
 | `!constant NAME "值"`、`${NAME}` | 常量 |
@@ -54,14 +55,14 @@ const { svg } = render(source, { view: 'Containers' })
 | 语法 | |
 |---|---|
 | `systemLandscape`、`systemContext x`、`container x`、`component x` | 静态视图；其后可跟 `key`、`title` 和 `description` |
-| `custom "标题"` | 任意元素，不带边界 |
+| `custom "标题"` | 自定义元素（`element`），不带边界 |
 | `dynamic x { a -> b "步骤" }` | 带编号的步骤；其中的 `{ … }` 将并行步骤分组；没有文字的步骤沿用关系的文字 |
 | `deployment x "Live" { include * }` | 环境中的节点及其实例 |
 | `filtered "key" include "标签"`（或 `exclude`） | 按标签过滤的静态视图 |
-| `include` 和 `exclude` | `*`、标识符、`->x->`、`->x`、`x->`、`a -> b`、`element.tag==标签`、`element.type==Container`、`element.parent==x`、`element.technology==…`、`element.group==…`、`element.properties[名称]==…`、`relationship.tag==标签` |
+| `include` 和 `exclude` | `*`、标识符、`->x->`、`->x`、`x->`、`"a -> b"`、`element.tag==标签`、`element.type==Container`、`element.parent==x`、`element.technology==…`、`element.group==…`、`element.properties[名称]==…`、`relationship.tag==标签` |
 | `autolayout lr` | 沿关系布局视图（`tb`、`bt`、`lr`、`rl`） |
 
-**视图显示什么。** 上下文视图：人员和软件系统。容器视图：系统边界内的容器，以及周围的人员和系统。组件视图：容器边界内的组件，以及周围的容器、人员和系统。`include *` 取的内容与真实的 Structurizr 一致。视图中未显示的元素之间的关系，绘制在它们最近的可见父元素之间（容器对另一系统的调用变为系统之间的关系），且只绘制一次。部署视图在同一部署组内，在元素的实例之间绘制模型中的关系。
+**视图显示什么。** 上下文视图：人员和软件系统。容器视图：系统边界内的容器，以及周围的人员和系统。组件视图：容器边界内的组件，以及周围的容器、人员和系统。`include *` 取的内容与真实的 Structurizr 一致。视图绘制所显示元素之间模型中的关系。内部元素之间的关系会隐含其上层元素之间的关系（组件的调用同时也是其容器的调用），但只有在源元素对该目标尚无关系时才会隐含，与 Structurizr 一致。部署视图在同一部署组内，在元素的实例之间绘制模型中的关系。
 
 ## 样式
 
@@ -78,7 +79,7 @@ styles {
 }
 ```
 
-元素的 `background`、`color` 和 `stroke`，关系的 `color`。`shape` 将 `Cylinder` 绘制为圆柱，`Pipe` 为管道，`Person` 和 `Robot` 为人形；其他形状为矩形。`External`（或 `location External`）绘制外部元素，`Database` 为圆柱，`Queue` 为管道。
+元素的 `background`、`color` 和 `stroke`，关系的 `color`（不作用于隐含关系：它没有 `Relationship` 标签，与 Structurizr 一致）。`shape` 将 `Cylinder` 绘制为圆柱，`Pipe` 为管道，`Person` 和 `Robot` 为人形；其他形状为矩形。`External`（或 `location External`）绘制外部元素，`Database` 为圆柱，`Queue` 为管道。
 
 ## 不会读取的内容
 
